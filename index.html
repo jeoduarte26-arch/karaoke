@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fila do karaokê</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+/* ============ CONFIGURE AQUI ============ */
+// 1) Cole aqui o firebaseConfig do seu projeto (Firebase > Configurações do projeto > Seus apps > Web)
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCnjvXayry0hgq-8DMmqQHwzr5DIdHFZ8k",
+  authDomain: "karaennius.firebaseapp.com",
+  databaseURL: "https://karaennius-default-rtdb.firebaseio.com",
+  projectId: "karaennius",
+  storageBucket: "karaennius.firebasestorage.app",
+  messagingSenderId: "513070701832",
+  appId: "1:513070701832:web:6619a2fa47c30041ab20bd"
+};
+// 2) Troque o PIN do apresentador (quem tem o PIN chama o próximo e tira gente da fila)
+const PIN_APRESENTADOR = "1234";
+/* ======================================== */
+</script>
+<style>
+:root{color-scheme:light dark;--red:#b3122e;--bg:#fff8ef;--ink:#2b0710;--soft:#f3e4d6;--mute:#7a5560;--sun:#ffd23f;--line:#e6cfc0}
+@media(prefers-color-scheme:dark){:root{--bg:#1c0409;--ink:#fff3e6;--soft:#33101a;--mute:#c9a5ad;--line:#4a1b26}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:700}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.stage{background:var(--red);color:#fff8ef;padding:24px 0 32px}
+.stage .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.stage .wrap{grid-template-columns:minmax(0,1fr)}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.stage h1{font-size:clamp(32px,6vw,52px)}
+.lbl{font-size:14px;opacity:.85;margin:0 0 6px}
+.now{margin-top:20px;background:#7a0a1d;border-radius:18px;padding:22px;position:relative;overflow:hidden}
+.now::before{content:"";position:absolute;inset:-40% -10% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,210,63,.45),transparent 70%)}
+.now .big{font-size:clamp(28px,5vw,44px);color:var(--sun);position:relative;overflow-wrap:anywhere}
+.now .song{font-size:19px;font-weight:600;margin-top:6px;position:relative;overflow-wrap:anywhere}
+.now .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;position:relative}
+.sun{background:var(--sun);color:#2b0710}
+.ghost{background:transparent;color:inherit;border:2px solid currentColor;min-height:38px;font-size:14px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#999;margin-right:6px}
+.dot.on{background:#5be37d}
+form{background:#fff8ef;color:#2b0710;border-radius:18px;padding:20px;display:grid;gap:12px}
+form h2{font-size:22px;color:var(--red)}
+form label{display:grid;gap:4px;font-size:14px;font-weight:600}
+form input{font-size:16px;min-height:46px;padding:0 12px;border:2px solid #e6cfc0;border-radius:10px;background:#fff;color:#2b0710}
+form input:focus{border-color:var(--red)}
+form button{background:var(--red);color:#fff8ef;font-size:17px}
+form button:disabled{opacity:.5;cursor:not-allowed}
+.msg{font-size:14px;min-height:1.4em;margin:0}
+.msg.err{color:#b3122e;font-weight:600}
+.msg.ok{color:#1d7a3a;font-weight:600}
+
+main{padding:28px 0 48px}
+main .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+main h2{font-size:24px;margin-bottom:12px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 12px}
+.pos{font-family:Bungee,Impact,sans-serif;font-size:22px;color:var(--red);text-align:center}
+@media(prefers-color-scheme:dark){.pos{color:var(--sun)}}
+.who{font-weight:700;overflow-wrap:anywhere}
+.what{color:var(--mute);font-size:15px;overflow-wrap:anywhere}
+.me{outline:2px solid var(--sun)}
+.x{background:transparent;color:var(--mute);min-width:44px;padding:0 10px;font-size:14px;font-weight:600}
+.x:hover{color:var(--red)}
+.empty{color:var(--mute);padding:14px 0}
+.hist .item{grid-template-columns:minmax(0,1fr) auto;background:transparent;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0}
+.hist .t{color:var(--mute);font-size:14px}
+.count{font-family:Inter,sans-serif;font-size:15px;color:var(--mute);margin-left:8px}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+.host{background:var(--soft);border-radius:18px;padding:18px;margin-top:20px;display:grid;gap:12px;justify-items:start}
+.host h2{font-size:20px;margin:0}
+#qr{background:#fff;padding:12px;border-radius:12px}
+#qr img,#qr canvas{display:block;width:200px;height:200px}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg form{width:min(360px,100%)}
+.setup{max-width:640px;margin:40px auto;padding:24px;background:var(--soft);border-radius:18px}
+</style>
+</head>
+<body>
+
+<div class="setup" id="setup" hidden>
+  <h2 style="font-size:24px;margin-bottom:10px">Falta configurar</h2>
+  <p>Abra este arquivo e cole o <b>firebaseConfig</b> do seu projeto no bloco "CONFIGURE AQUI", no topo.</p>
+</div>
+
+<div id="app">
+<header class="stage">
+  <div class="wrap">
+    <div>
+      <div class="top">
+        <h1>Fila do karaokê</h1>
+        <button class="ghost" id="hostBtn" type="button">Apresentador</button>
+      </div>
+      <p class="lbl" style="margin-top:10px"><span class="dot" id="dot"></span><span id="conn">Conectando…</span> · Uma música por pessoa. Cantou? Pode pedir a próxima.</p>
+      <div class="now">
+        <p class="lbl">Agora no palco</p>
+        <div class="big" id="nowName">Fila vazia</div>
+        <div class="song" id="nowSong">Seja a primeira pessoa a pedir uma música.</div>
+        <div class="row" id="nowBtns" hidden>
+          <button class="sun" id="doneBtn" type="button">Cantou, chamar próximo</button>
+        </div>
+      </div>
+    </div>
+    <form id="f" autocomplete="off">
+      <h2>Quero cantar</h2>
+      <label>Seu nome<input id="nome" maxlength="40" required placeholder="Como vão te chamar no palco"></label>
+      <label>Música<input id="musica" maxlength="80" required placeholder="Nome da música"></label>
+      <label>Artista<input id="artista" maxlength="60" placeholder="Opcional"></label>
+      <button id="sendBtn" type="submit" disabled>Conectando…</button>
+      <p class="msg" id="msg" role="status"></p>
+    </form>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section>
+      <h2>Próximos <span class="count" id="count"></span></h2>
+      <ol id="queue"><li class="empty">Ninguém na espera.</li></ol>
+      <div class="host" id="hostPanel" hidden>
+        <h2>Modo apresentador</h2>
+        <p style="margin:0">Mostre este QR code para o pessoal entrar na fila:</p>
+        <div id="qr"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="sun" id="clearHist" type="button">Limpar histórico</button>
+          <button class="x" id="hostOff" type="button">Sair do modo apresentador</button>
+        </div>
+      </div>
+    </section>
+    <section class="hist">
+      <h2>Já cantaram</h2>
+      <ol id="hist"><li class="empty">Nada ainda.</li></ol>
+      <p class="note">Nomes com ou sem acento e maiúsculas contam como a mesma pessoa.</p>
+    </section>
+  </div>
+</main>
+</div>
+
+<div class="dlg" id="pinDlg" hidden>
+  <form id="pinForm">
+    <h2>PIN do apresentador</h2>
+    <label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="off"></label>
+    <button type="submit">Entrar</button>
+    <button type="button" class="x" id="pinCancel" style="color:#7a5560">Cancelar</button>
+    <p class="msg" id="pinMsg"></p>
+  </form>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const key = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const ls = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const ss = {get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
+
+let ref = null, all = [], busy = false, host = ss.get("karaoke-host") === "1", qrDone = false;
+
+function setMsg(t, cls){ const m=$("msg"); m.textContent=t; m.className="msg"+(cls?" "+cls:""); }
+function hhmm(ms){ return ms ? new Date(ms).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : ""; }
+function song(e){ return esc(e.musica) + (e.artista ? " — " + esc(e.artista) : ""); }
+
+function render(){
+  const fila = all.filter(e => e.status === "fila");
+  const feitas = all.filter(e => e.status === "cantou").sort((a,b)=>(b.cantouEm||0)-(a.cantouEm||0)).slice(0,20);
+  const mine = ls.get("karaoke-meu");
+  const cur = fila[0];
+  $("nowName").textContent = cur ? cur.nome : "Fila vazia";
+  $("nowSong").textContent = cur ? cur.musica + (cur.artista ? " — " + cur.artista : "") : "Seja a primeira pessoa a pedir uma música.";
+  $("nowBtns").hidden = !(cur && host);
+  const rest = fila.slice(1);
+  $("count").textContent = rest.length ? rest.length + (rest.length===1?" pessoa":" pessoas") : "";
+  $("queue").innerHTML = rest.length ? rest.map((e,i)=>`<li class="item${e.id===mine?" me":""}">
+      <span class="pos">${i+2}</span>
+      <div><div class="who">${esc(e.nome)}${e.id===mine?" (você)":""}</div><div class="what">${song(e)}</div></div>
+      ${host || e.id===mine ? `<button class="x" type="button" data-del="${esc(e.id)}">${e.id===mine && !host ? "Desistir" : "Tirar"}</button>` : "<span></span>"}
+    </li>`).join("") : `<li class="empty">Ninguém na espera.</li>`;
+  $("hist").innerHTML = feitas.length ? feitas.map(e=>`<li class="item"><div><div class="who">${esc(e.nome)}</div><div class="what">${song(e)}</div></div><span class="t">${hhmm(e.cantouEm)}</span></li>`).join("") : `<li class="empty">Nada ainda.</li>`;
+  $("hostPanel").hidden = !host;
+  $("hostBtn").hidden = host;
+  if(host && !qrDone && window.QRCode){
+    new QRCode($("qr"), {text: location.href.split("#")[0], width: 200, height: 200});
+    qrDone = true;
+  }
+}
+
+/* Modo apresentador */
+$("hostBtn").addEventListener("click", () => { $("pinDlg").hidden = false; $("pin").value = ""; $("pinMsg").textContent = ""; $("pin").focus(); });
+$("pinCancel").addEventListener("click", () => { $("pinDlg").hidden = true; });
+$("pinForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  if($("pin").value === PIN_APRESENTADOR){ host = true; ss.set("karaoke-host","1"); $("pinDlg").hidden = true; render(); }
+  else { $("pinMsg").textContent = "PIN errado."; $("pinMsg").className = "msg err"; }
+});
+$("hostOff").addEventListener("click", () => { host = false; ss.del("karaoke-host"); render(); });
+
+$("queue").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-del]"); if(!b || !ref) return;
+  b.disabled = true;
+  try { await ref.child(b.dataset.del).remove(); } catch(e){ b.disabled = false; setMsg("Não deu para tirar da fila.", "err"); }
+});
+
+$("doneBtn").addEventListener("click", async () => {
+  const cur = all.find(e => e.status === "fila"); if(!cur || !ref || !host) return;
+  $("doneBtn").disabled = true;
+  try { await ref.child(cur.id).update({status:"cantou", cantouEm: firebase.database.ServerValue.TIMESTAMP}); }
+  catch(e){ setMsg("Não deu para marcar como cantada.", "err"); }
+  $("doneBtn").disabled = false;
+});
+
+$("clearHist").addEventListener("click", async () => {
+  if(!ref || !host) return;
+  const ups = {};
+  all.filter(e => e.status === "cantou").forEach(e => ups[e.id] = null);
+  if(Object.keys(ups).length) { try { await ref.update(ups); } catch(e){ setMsg("Não deu para limpar.", "err"); } }
+});
+
+$("f").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  if(!ref || busy) return;
+  const nome = $("nome").value.trim(), musica = $("musica").value.trim(), artista = $("artista").value.trim();
+  if(!nome || !musica){ setMsg("Preencha nome e música.", "err"); return; }
+  const k = key(nome);
+  if(!k){ setMsg("Digite um nome com letras ou números.", "err"); return; }
+  const fila = all.filter(e => e.status === "fila");
+  const dup = fila.find(e => e.nomeKey === k);
+  if(dup){ setMsg(`${dup.nome} já está na fila com "${dup.musica}". Espere cantar para pedir outra.`, "err"); return; }
+  const mine = ls.get("karaoke-meu");
+  const myOpen = mine && fila.find(e => e.id === mine);
+  if(myOpen){ setMsg(`Este celular já tem um pedido na fila ("${myOpen.musica}"). Espere cantar.`, "err"); return; }
+  busy = true; $("sendBtn").disabled = true;
+  try {
+    const r = ref.push();
+    await r.set({nome, nomeKey:k, musica, artista, status:"fila", criadoEm: firebase.database.ServerValue.TIMESTAMP, cantouEm: 0});
+    ls.set("karaoke-meu", r.key);
+    $("musica").value = ""; $("artista").value = "";
+    setMsg("Pronto, você está na fila!", "ok");
+  } catch(e){ setMsg("Não foi possível entrar na fila. Tente de novo.", "err"); }
+  busy = false; $("sendBtn").disabled = false;
+});
+
+/* Iniciar */
+if(!window.firebase || FIREBASE_CONFIG.apiKey === "COLE_AQUI"){
+  $("app").hidden = true; $("setup").hidden = false;
+} else {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const dbx = firebase.database();
+  ref = dbx.ref("fila");
+  dbx.ref(".info/connected").on("value", s => {
+    const on = s.val() === true;
+    $("dot").className = "dot" + (on ? " on" : "");
+    $("conn").textContent = on ? "Ao vivo" : "Sem conexão";
+  });
+  ref.orderByChild("criadoEm").on("value", snap => {
+    all = [];
+    snap.forEach(c => { all.push({id: c.key, ...c.val()}); });
+    $("sendBtn").disabled = busy; $("sendBtn").textContent = "Entrar na fila";
+    render();
+  }, err => { setMsg("Erro ao ler a fila. Confira as regras do banco no Firebase.", "err"); });
+  render();
+}
+}
+</script>
+</body>
+</html>
